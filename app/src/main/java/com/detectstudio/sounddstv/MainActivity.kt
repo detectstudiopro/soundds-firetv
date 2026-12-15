@@ -79,6 +79,29 @@ class MainActivity : Activity() {
 
     private var pendingRetry = false
 
+    /* Foco al siguiente (1) o anterior (-1) elemento escribible o clicable:
+       campos de texto, botones, enlaces y listas. Si no lo hay en esa
+       dirección, se deja como estaba. */
+    private fun enfocar(direccion: Int) {
+        val js = """
+            (function(){
+              var dir = $direccion;
+              var todo = Array.prototype.slice.call(document.querySelectorAll(
+                'input:not([disabled]):not([type=hidden]), textarea, select, button, a[href], [tabindex]:not([tabindex="-1"])'
+              )).filter(function(e){ return e.offsetParent !== null; });
+              if (!todo.length) return false;
+              var i = todo.indexOf(document.activeElement);
+              var sig = todo[(i + dir + todo.length) % todo.length];
+              if (i < 0 && dir < 0) sig = todo[todo.length - 1];
+              if (i < 0 && dir > 0) sig = todo[0];
+              sig.focus();
+              sig.scrollIntoView({block: 'center', behavior: 'smooth'});
+              return true;
+            })();
+        """.trimIndent()
+        webView.evaluateJavascript(js, null)
+    }
+
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (event.action != KeyEvent.ACTION_DOWN) {
             return super.dispatchKeyEvent(event)
@@ -110,6 +133,37 @@ class MainActivity : Activity() {
             """.trimIndent()
             webView.evaluateJavascript(js, null)
             return true
+        }
+        /* Flechas del mando: el WebView nativo NO mueve el foco entre
+           cuadros de texto (solo enlaces/botones) y en el login de SoundDS
+           no se podía entrar en los campos (Albert, 15/12/2026). El puente
+           JS mueve el foco al siguiente/anterior elemento escribible; OK
+           (DPAD_CENTER) sobre un campo abre el teclado. */
+        when (event.keyCode) {
+            KeyEvent.KEYCODE_DPAD_DOWN -> { enfocar(1); return true }
+            KeyEvent.KEYCODE_DPAD_UP -> { enfocar(-1); return true }
+            KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> {
+                /* ¿Está el foco en un campo de texto? Abre el teclado;
+                   si no, activa el enlace/botón enfocado. */
+                val js = """
+                    (function(){
+                      var a = document.activeElement;
+                      if (a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA')) return 'campo';
+                      if (a && a !== document.body) { a.click(); return 'otro'; }
+                      return 'otro';
+                    })();
+                """.trimIndent()
+                webView.evaluateJavascript(js) { v ->
+                    if (v == "\"campo\"") {
+                        runOnUiThread {
+                            val imm = getSystemService(INPUT_METHOD_SERVICE)
+                                    as android.view.inputmethod.InputMethodManager
+                            imm.showSoftInput(webView, 0)
+                        }
+                    }
+                }
+                return true
+            }
         }
         if (event.keyCode == KeyEvent.KEYCODE_BACK) {
             if (webView.canGoBack()) {
