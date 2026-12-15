@@ -31,6 +31,11 @@ class MainActivity : Activity() {
 
         webView = WebView(this).apply {
             setBackgroundColor(Color.BLACK)
+            /* Overscan de teles: algunas recortan los bordes de la imagen y
+               la barra de la app salía cortada por arriba (Vontar, foto del
+               15/12/2026). Un zoom inicial del 92 % da margen de seguridad
+               sin que se note (la web sigue viéndose entera y grande). */
+            setInitialScale(92)
             isFocusable = true
             isFocusableInTouchMode = true
             settings.apply {
@@ -195,7 +200,7 @@ class MainActivity : Activity() {
     }
 
     companion object {
-        // Fase 1: la web principal. Cuando exista la página /tv, apuntará ahí.
-        private const val INICIO = "https://soundds.duckdns.org/"
+        // Fase 2: la página LIGERA para teles (no la app completa).
+        private const val INICIO = "https://soundds.duckdns.org/tv"
     }
 }
