@@ -1,0 +1,147 @@
+package com.detectstudio.sounddstv
+
+import android.annotation.SuppressLint
+import android.app.Activity
+import android.graphics.Color
+import android.os.Bundle
+import android.view.KeyEvent
+import android.view.View
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
+import android.webkit.WebResourceRequest
+import android.webkit.WebView
+import android.webkit.WebViewClient
+
+/**
+ * SoundDS en la tele: cáscara mínima sobre la web de SoundDS.
+ *
+ * Fase 1 del proyecto grande (Android Auto + Fire TV): esta APK solo abre
+ * https://soundds.duckdns.org en un WebView a pantalla completa, con
+ * navegación por mando (D-pad nativo de WebView) y reenvío de las teclas
+ * multimedia del mando (play/pausa, siguiente/anterior) a la página,
+ * que ya las escucha como eventos de teclado.
+ */
+class MainActivity : Activity() {
+
+    private lateinit var webView: WebView
+
+    @SuppressLint("SetJavaScriptEnabled")
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+
+        webView = WebView(this).apply {
+            setBackgroundColor(Color.BLACK)
+            isFocusable = true
+            isFocusableInTouchMode = true
+            settings.apply {
+                javaScriptEnabled = true
+                domStorageEnabled = true
+                databaseEnabled = true
+                // La música arranca sola al tocar en el mando (sin gesto táctil).
+                mediaPlaybackRequiresUserGesture = false
+                mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+                loadsImagesAutomatically = true
+                // Interfaz pensada para móvil, mostrada en TV: se deja el
+                // viewport de la página tal cual y se puede ampliar con el zoom del mando.
+                useWideViewPort = false
+                loadWithOverviewMode = false
+                builtInZoomControls = true
+                displayZoomControls = false
+            }
+            webChromeClient = WebChromeClient()
+            webViewClient = object : WebViewClient() {
+                override fun onReceivedError(
+                    view: WebView?,
+                    request: WebResourceRequest?,
+                    error: WebResourceError?
+                ) {
+                    super.onReceivedError(view, request, error)
+                    if (request?.isForMainFrame == true && error != null) {
+                        val html = """
+                            <html><body style="background:#0b0f0c;color:#e8f0e9;
+                            font-family:sans-serif;text-align:center;padding-top:18vh">
+                            <h1>SoundDS</h1>
+                            <p>No se ha podido cargar la página.</p>
+                            <p>Comprueba la conexión a internet de la tele<br>y vuelve a intentarlo.</p>
+                            <p style="margin-top:2em;font-size:1.2em">Pulsa OK para reintentar</p>
+                            </body></html>
+                        """.trimIndent()
+                        view?.loadDataWithBaseURL(null, html, "text/html", "UTF-8", null)
+                        pendingRetry = true
+                    }
+                }
+            }
+        }
+        setContentView(webView)
+        webView.requestFocus()
+        webView.loadUrl(INICIO)
+    }
+
+    private var pendingRetry = false
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.action != KeyEvent.ACTION_DOWN) {
+            return super.dispatchKeyEvent(event)
+        }
+        // Página de error: cualquier tecla reintenta la carga.
+        if (pendingRetry) {
+            pendingRetry = false
+            webView.loadUrl(INICIO)
+            return true
+        }
+        val nombre = when (event.keyCode) {
+            KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> "MediaPlayPause"
+            KeyEvent.KEYCODE_MEDIA_PLAY -> "MediaPlay"
+            KeyEvent.KEYCODE_MEDIA_PAUSE -> "MediaPause"
+            KeyEvent.KEYCODE_MEDIA_NEXT -> "MediaSkipForward"
+            KeyEvent.KEYCODE_MEDIA_PREVIOUS -> "MediaSkipBackward"
+            KeyEvent.KEYCODE_MEDIA_STOP -> "MediaStop"
+            else -> null
+        }
+        if (nombre != null) {
+            val js = """
+                (function(){
+                  var opts = {key:'$nombre', code:'$nombre', bubbles:true, cancelable:true};
+                  var t = document.activeElement || document.body;
+                  t.dispatchEvent(new KeyboardEvent('keydown', opts));
+                  document.dispatchEvent(new KeyboardEvent('keydown', opts));
+                  return true;
+                })();
+            """.trimIndent()
+            webView.evaluateJavascript(js, null)
+            return true
+        }
+        if (event.keyCode == KeyEvent.KEYCODE_BACK) {
+            if (webView.canGoBack()) {
+                webView.goBack()
+                return true
+            }
+            // Sin historial: atrás sale de la app (comportamiento de TV).
+            finish()
+            return true
+        }
+        // El resto (D-pad, OK/ENTER) lo maneja el foco nativo del WebView.
+        return super.dispatchKeyEvent(event)
+    }
+
+    override fun onPause() {
+        super.onPause()
+        webView.onPause()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        webView.onResume()
+        webView.requestFocus(View.FOCUS_DOWN)
+    }
+
+    override fun onDestroy() {
+        webView.destroy()
+        super.onDestroy()
+    }
+
+    companion object {
+        // Fase 1: la web principal. Cuando exista la página /tv, apuntará ahí.
+        private const val INICIO = "https://soundds.duckdns.org/"
+    }
+}
