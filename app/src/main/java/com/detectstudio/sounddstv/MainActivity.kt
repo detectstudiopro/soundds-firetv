@@ -92,7 +92,7 @@ class MainActivity : Activity() {
             (function(){
               var dir = $direccion;
               var todo = Array.prototype.slice.call(document.querySelectorAll(
-                'input:not([disabled]):not([type=hidden]), textarea, select, button, a[href], [tabindex]:not([tabindex="-1"])'
+                'input:not([disabled]):not([type=hidden]), textarea, select, button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])'
               )).filter(function(e){ return e.offsetParent !== null; });
               if (!todo.length) return false;
               var i = todo.indexOf(document.activeElement);
