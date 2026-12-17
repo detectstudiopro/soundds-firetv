@@ -87,7 +87,7 @@ class MainActivity : Activity() {
         //  1. shouldOverrideUrlLoading: la página navega a soundds://salir
         //     (funciona en CUALQUIER WebView, es la vía robusta);
         //  2. addJavascriptInterface: AndroidSalir.salir() directo.
-        webViewClient = object : WebViewClient() {
+        webView.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView?, url: String?): Boolean {
                 if (url != null && url.startsWith("soundds://salir")) {
                     finish()
