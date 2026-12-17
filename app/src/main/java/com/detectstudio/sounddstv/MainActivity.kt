@@ -6,6 +6,7 @@ import android.graphics.Color
 import android.os.Bundle
 import android.view.KeyEvent
 import android.view.View
+import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
@@ -78,6 +79,14 @@ class MainActivity : Activity() {
             }
         }
         setContentView(webView)
+        // Puente para que la página pueda CERRAR la app («Sortir» en Ajustes):
+        // JavaScript solo no puede terminar una Activity de Android.
+        webView.addJavascriptInterface(object : Any() {
+            @JavascriptInterface
+            fun sortir() {
+                runOnUiThread { finish() }
+            }
+        }, "AndroidSalir")
         webView.requestFocus()
         webView.loadUrl(INICIO)
     }
