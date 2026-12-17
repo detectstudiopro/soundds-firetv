@@ -83,8 +83,19 @@ class MainActivity : Activity() {
            screenOrientation=7 (fullSensor) en la 0.2.3 y la tele pintaba
            como quisiera. Esto manda sobre el manifest. */
         requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
-        // Puente para que la página pueda CERRAR la app («Sortir» en Ajustes):
-        // JavaScript solo no puede terminar una Activity de Android.
+        // Puente doble para «Sortir» (cerrar la app desde la página):
+        //  1. shouldOverrideUrlLoading: la página navega a soundds://salir
+        //     (funciona en CUALQUIER WebView, es la vía robusta);
+        //  2. addJavascriptInterface: AndroidSalir.salir() directo.
+        webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(view: WebView?, url: String?): Boolean {
+                if (url != null && url.startsWith("soundds://salir")) {
+                    finish()
+                    return true
+                }
+                return false
+            }
+        }
         webView.addJavascriptInterface(object : Any() {
             @JavascriptInterface
             fun sortir() {
