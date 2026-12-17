@@ -79,6 +79,10 @@ class MainActivity : Activity() {
             }
         }
         setContentView(webView)
+        /* Horizontal SIEMPRE, sin confiar en el manifest: el AAPT dejó
+           screenOrientation=7 (fullSensor) en la 0.2.3 y la tele pintaba
+           como quisiera. Esto manda sobre el manifest. */
+        requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
         // Puente para que la página pueda CERRAR la app («Sortir» en Ajustes):
         // JavaScript solo no puede terminar una Activity de Android.
         webView.addJavascriptInterface(object : Any() {
